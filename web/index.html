@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>American Options Pricer · Dev Golakiya</title>
+<meta name="description" content="Price American options with a Cox-Ross-Rubinstein binomial tree and cross-check with Longstaff-Schwartz least-squares Monte Carlo, live in your browser.">
+<meta name="author" content="Dev Golakiya">
+<meta name="theme-color" content="#09090B">
+<meta property="og:title" content="American Options Pricer">
+<meta property="og:description" content="CRR binomial trees + Longstaff-Schwartz Monte Carlo, computed live in the browser.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2309090B'/%3E%3Cg stroke='%23BFE3FF' stroke-width='4' fill='none' stroke-linecap='round'%3E%3Cpath d='M14 32 30 20M14 32 30 44M30 20 48 12M30 20 48 30M30 44 48 30M30 44 48 52'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+  :root {
+    --font: 'Helvetica Now Display', 'Helvetica Neue', Helvetica, Arial, system-ui, sans-serif;
+    --field: #09090b; --panel: rgba(255,255,255,.035); --panel-2: rgba(255,255,255,.06);
+    --ink: #f4f5f7; --ink-2: #a2a7b1; --ink-3: #80858f;
+    --line: rgba(255,255,255,.08); --line-2: rgba(255,255,255,.16);
+    --ice: #bfe3ff; --up: #58d68d; --down: #ff6b6b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font); background: var(--field); color: var(--ink); line-height: 1.5; letter-spacing: -.01em; -webkit-font-smoothing: antialiased; }
+  body::before { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: -1;
+    background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 72px 72px; mask-image: radial-gradient(ellipse 80% 55% at 50% 0%, #000, transparent 70%);
+    -webkit-mask-image: radial-gradient(ellipse 80% 55% at 50% 0%, #000, transparent 70%); }
+  a { color: inherit; }
+  a:focus-visible, button:focus-visible, input:focus-visible { outline: 1.5px solid var(--ice); outline-offset: 3px; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 28px clamp(16px, 4vw, 48px) 56px; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: .86rem; color: var(--ink-3); }
+  .top strong { color: var(--ink); font-weight: 500; }
+  .top nav { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line-2); text-decoration: none; color: var(--ink-2); transition: color .2s, border-color .2s; }
+  .pill:hover { color: var(--ink); border-color: var(--ink-3); }
+  header { margin: 44px 0 34px; }
+  .eyebrow { font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--ice); }
+  h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); font-weight: 500; letter-spacing: -.045em; line-height: 1; margin-top: 12px; }
+  .lede { color: var(--ink-2); max-width: 62ch; margin-top: 14px; font-weight: 300; font-size: 1.05rem; }
+
+  .layout { display: grid; grid-template-columns: 290px 1fr; gap: 20px; align-items: start; }
+  .card { background: var(--panel); border-radius: 18px; box-shadow: inset 0 0 0 1px var(--line); }
+  aside.card { padding: 22px; position: sticky; top: 20px; }
+  aside h2, .card h2 { font-size: .95rem; font-weight: 500; }
+  .field { margin-top: 18px; }
+  .field label { display: flex; justify-content: space-between; font-size: .84rem; color: var(--ink-2); margin-bottom: 8px; }
+  .field output { color: var(--ink); font-variant-numeric: tabular-nums; }
+  input[type=number] { width: 100%; background: rgba(255,255,255,.04); border: 1px solid var(--line-2); border-radius: 10px; padding: 10px 12px; color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--ice); }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line-2); }
+  .seg button { font: inherit; font-size: .9rem; color: var(--ink-2); background: none; border: 0; padding: 8px; border-radius: 9px; cursor: pointer; }
+  .seg button[aria-pressed=true] { background: var(--ink); color: var(--field); }
+
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .metric { padding: 18px 18px 16px; }
+  .metric .k { font-size: .8rem; color: var(--ink-3); }
+  .metric .v { font-size: clamp(1.4rem, 2.2vw, 1.9rem); font-weight: 500; letter-spacing: -.03em; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .metric .n { font-size: .78rem; color: var(--ink-3); margin-top: 4px; }
+  .metric.gain .v { color: var(--up); }
+  .alert { display: none; margin-bottom: 12px; padding: 14px 16px; border-radius: 12px; background: rgba(255,107,107,.08); box-shadow: inset 0 0 0 1px rgba(255,107,107,.35); color: var(--ink); font-size: .9rem; }
+  .alert.show { display: block; }
+
+  .row { display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; margin-top: 12px; }
+  .panel { padding: 22px; }
+  .panel p.desc { color: var(--ink-3); font-size: .86rem; margin-top: 4px; }
+  svg.chart { width: 100%; height: auto; display: block; margin-top: 14px; overflow: visible; }
+  svg.chart text { fill: var(--ink-3); font-size: 12px; font-family: var(--font); }
+  .panel.chart-panel { display: flex; flex-direction: column; }
+  .chart-box { flex: 1; min-height: 260px; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: .8rem; color: var(--ink-2); margin-top: 10px; }
+  .legend i { display: inline-block; width: 16px; height: 2px; vertical-align: middle; margin-right: 6px; }
+
+  .btn { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; padding: 11px 18px; border-radius: 999px; border: 0; background: var(--ink); color: var(--field); font: inherit; font-weight: 500; cursor: pointer; }
+  .btn:disabled { opacity: .6; cursor: progress; }
+  .bar { height: 4px; border-radius: 4px; background: var(--line); margin-top: 14px; overflow: hidden; display: none; }
+  .bar.show { display: block; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--ice); transition: width .15s; }
+  .lsm-out { margin-top: 18px; display: none; }
+  .lsm-out.show { display: block; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pair > div { padding: 14px; border-radius: 12px; background: rgba(255,255,255,.03); box-shadow: inset 0 0 0 1px var(--line); }
+  .pair .k { font-size: .78rem; color: var(--ink-3); }
+  .pair .v { font-size: 1.35rem; font-weight: 500; letter-spacing: -.02em; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .verdict { margin-top: 12px; font-size: .9rem; color: var(--ink-2); }
+  .verdict b { color: var(--ink); font-weight: 500; }
+  .note { font-size: .78rem; color: var(--ink-3); margin-top: 6px; }
+
+  .about { margin-top: 12px; padding: 22px; }
+  .about ul { margin-top: 12px; display: grid; gap: 8px; }
+  .about li { list-style: none; color: var(--ink-2); font-size: .92rem; padding-left: 16px; position: relative; }
+  .about li::before { content: ''; position: absolute; left: 0; top: .72em; width: 6px; height: 1px; background: var(--ice); }
+  .about b { color: var(--ink); font-weight: 500; }
+  footer { margin-top: 28px; font-size: .8rem; color: var(--ink-3); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+  @media (max-width: 980px) {
+    .layout { grid-template-columns: 1fr; }
+    aside.card { position: static; }
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+    .row { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <span>Project by <strong>Dev Golakiya</strong></span>
+    <nav aria-label="Project links">
+      <a class="pill" href="https://github.com/Dev2943/tree-pricer" target="_blank" rel="noopener noreferrer">Code on GitHub ↗</a>
+      <a class="pill" href="https://github.com/Dev2943" target="_blank" rel="noopener noreferrer">More projects ↗</a>
+    </nav>
+  </div>
+
+  <header>
+    <div class="eyebrow">Derivatives pricing</div>
+    <h1>American Options Pricer</h1>
+    <p class="lede">Cox-Ross-Rubinstein binomial trees with early exercise, cross-checked against Longstaff-Schwartz least-squares Monte Carlo. Everything is computed live in your browser.</p>
+  </header>
+
+  <div class="layout">
+    <aside class="card" aria-labelledby="params-h">
+      <h2 id="params-h">Option parameters</h2>
+      <div class="field">
+        <label id="type-l">Option type</label>
+        <div class="seg" role="group" aria-labelledby="type-l">
+          <button type="button" data-type="put" aria-pressed="true">Put</button>
+          <button type="button" data-type="call" aria-pressed="false">Call</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="S">Spot price (S)</label>
+        <input id="S" type="number" min="1" max="1000" step="1" value="100" inputmode="decimal">
+      </div>
+      <div class="field">
+        <label for="K">Strike price (K)</label>
+        <input id="K" type="number" min="1" max="1000" step="1" value="100" inputmode="decimal">
+      </div>
+      <div class="field">
+        <label for="T">Time to expiry (years) <output for="T" id="T-o">1.00</output></label>
+        <input id="T" type="range" min="0.05" max="5" step="0.05" value="1">
+      </div>
+      <div class="field">
+        <label for="r">Risk-free rate (r) <output for="r" id="r-o">5.0%</output></label>
+        <input id="r" type="range" min="0" max="0.2" step="0.005" value="0.05">
+      </div>
+      <div class="field">
+        <label for="sigma">Volatility (σ) <output for="sigma" id="sigma-o">20%</output></label>
+        <input id="sigma" type="range" min="0.05" max="1" step="0.01" value="0.2">
+      </div>
+      <div class="field">
+        <label for="N">Binomial steps (N) <output for="N" id="N-o">500</output></label>
+        <input id="N" type="range" min="10" max="2000" step="10" value="500">
+      </div>
+    </aside>
+
+    <main>
+      <div class="alert" id="alert" role="alert"></div>
+      <section class="metrics" aria-label="Prices" aria-live="polite">
+        <div class="card metric"><div class="k">Black-Scholes (European)</div><div class="v" id="m-bs">–</div><div class="n">closed form</div></div>
+        <div class="card metric"><div class="k">Binomial European</div><div class="v" id="m-eu">–</div><div class="n" id="m-eu-n">CRR tree</div></div>
+        <div class="card metric"><div class="k">Binomial American</div><div class="v" id="m-am">–</div><div class="n">with early exercise</div></div>
+        <div class="card metric" id="m-prem-card"><div class="k">Early-exercise premium</div><div class="v" id="m-prem">–</div><div class="n" id="m-prem-n">American − European</div></div>
+      </section>
+
+      <div class="row">
+        <section class="card panel chart-panel" aria-labelledby="conv-h">
+          <h2 id="conv-h">Convergence to Black-Scholes</h2>
+          <p class="desc">European price from the tree as N grows. Note the characteristic odd/even oscillation.</p>
+          <div class="chart-box" id="chart-box"><svg class="chart" id="chart" viewBox="0 0 560 300" role="img" aria-labelledby="chart-desc"><desc id="chart-desc">Binomial European price by number of steps, converging to the Black-Scholes price.</desc></svg></div>
+          <div class="legend"><span><i style="background:var(--ice)"></i>Binomial European</span><span><i style="background:repeating-linear-gradient(90deg,var(--down) 0 5px,transparent 5px 9px)"></i>Black-Scholes</span></div>
+        </section>
+
+        <section class="card panel" aria-labelledby="lsm-h">
+          <h2 id="lsm-h">Cross-validation: Monte Carlo</h2>
+          <p class="desc">Longstaff-Schwartz prices the same American option by simulation, a completely different method that should agree with the tree.</p>
+          <button class="btn" id="lsm-btn" type="button">Run Longstaff-Schwartz (100k paths)</button>
+          <div class="bar" id="lsm-bar" aria-hidden="true"><i></i></div>
+          <div class="lsm-out" id="lsm-out" aria-live="polite">
+            <div class="pair">
+              <div><div class="k">LSM American</div><div class="v" id="lsm-price">–</div><div class="note" id="lsm-se"></div></div>
+              <div><div class="k">Binomial American</div><div class="v" id="lsm-tree">–</div><div class="note" id="lsm-tree-n"></div></div>
+            </div>
+            <p class="verdict" id="lsm-verdict"></p>
+            <p class="note">LSM tends to sit slightly below the tree because its estimated exercise policy is suboptimal (low bias). 50 exercise dates, seed 42.</p>
+          </div>
+        </section>
+      </div>
+
+      <section class="card about" aria-labelledby="about-h">
+        <h2 id="about-h">About this project</h2>
+        <ul>
+          <li><b>American options</b> can be exercised at any time before expiry. That creates a free-boundary problem with no closed-form Black-Scholes solution.</li>
+          <li><b>Binomial tree (CRR):</b> handles early exercise by taking max(continuation, exercise) at every node.</li>
+          <li><b>Longstaff-Schwartz LSM:</b> regresses discounted future cash flows on [1, S, S²] for in-the-money paths, which scales to high dimensions where trees fail.</li>
+          <li><b>Key insight:</b> an American call on a non-dividend stock is never exercised early (premium ≈ 0), but an American put can be (premium &gt; 0). Switch between Put and Call to see it.</li>
+        </ul>
+      </section>
+    </main>
+  </div>
+
+  <footer>
+    <span>Same algorithms as the Python package in the repo (binomial_tree.py, american.py, longstaff_schwartz.py), ported to JavaScript.</span>
+    <a href="https://github.com/Dev2943/tree-pricer" target="_blank" rel="noopener noreferrer">github.com/Dev2943/tree-pricer</a>
+  </footer>
+</div>
+
+<script type="module">
+import { blackScholes, binomialEuropean, binomialAmerican, longstaffSchwartz, ArbitrageError } from './pricing.js';
+
+const $ = (id) => document.getElementById(id);
+const money = (x) => `$${x.toFixed(4)}`;
+const STEPS = [10, 25, 50, 100, 200, 350, 500, 750, 1000];
+let type = 'put';
+let lastAmerican = null;
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+function readParams() {
+  const num = (id, lo, hi, dflt) => { const v = parseFloat($(id).value); return Number.isFinite(v) ? clamp(v, lo, hi) : dflt; };
+  return {
+    S: num('S', 1, 1000, 100), K: num('K', 1, 1000, 100), T: +$('T').value, r: +$('r').value, sigma: +$('sigma').value,
+  };
+}
+
+function renderOutputs() {
+  $('T-o').textContent = (+$('T').value).toFixed(2);
+  $('r-o').textContent = `${(+$('r').value * 100).toFixed(1)}%`;
+  $('sigma-o').textContent = `${Math.round(+$('sigma').value * 100)}%`;
+  $('N-o').textContent = $('N').value;
+}
+
+function update() {
+  renderOutputs();
+  const p = readParams();
+  const N = +$('N').value;
+  const alert = $('alert');
+  $('lsm-out').classList.remove('show');
+  try {
+    const bs = blackScholes(p, type);
+    const eu = binomialEuropean(p, type, N);
+    const am = binomialAmerican(p, type, N);
+    const prem = am - eu;
+    lastAmerican = { price: am, N };
+    alert.classList.remove('show');
+    $('m-bs').textContent = money(bs);
+    $('m-eu').textContent = money(eu);
+    $('m-eu-n').textContent = `CRR tree, N = ${N}`;
+    $('m-am').textContent = money(am);
+    $('m-prem').textContent = money(prem);
+    $('m-prem-card').classList.toggle('gain', prem > 5e-4);
+    $('m-prem-n').textContent = prem > 5e-4 ? 'early exercise adds value' : 'early exercise never optimal';
+    $('lsm-btn').disabled = false;
+    drawChart(p, bs);
+  } catch (e) {
+    if (!(e instanceof ArbitrageError)) throw e;
+    lastAmerican = null;
+    alert.textContent = e.message;
+    alert.classList.add('show');
+    for (const id of ['m-eu', 'm-am', 'm-prem']) $(id).textContent = '–';
+    $('m-bs').textContent = money(blackScholes(p, type));
+    $('lsm-btn').disabled = true;
+    drawChart(p, blackScholes(p, type));
+  }
+}
+
+function drawChart(p, bs) {
+  const pts = [];
+  for (const n of STEPS) { try { pts.push([n, binomialEuropean(p, type, n)]); } catch { /* skip invalid N */ } }
+  // Draw at the container's real pixel size so text stays legible at any width
+  const box = $('chart-box');
+  const W = Math.max(280, Math.round(box.clientWidth || 560));
+  const H = Math.max(240, Math.min(380, Math.round(box.clientHeight || W * 0.55)));
+  const L = 56, R = 12, Tm = 16, B = 40;
+  $('chart').setAttribute('viewBox', `0 0 ${W} ${H}`);
+  $('chart').style.height = `${H}px`;
+  const ys = [bs, ...pts.map((d) => d[1])];
+  let lo = Math.min(...ys), hi = Math.max(...ys);
+  const pad = Math.max((hi - lo) * 0.12, Math.abs(bs) * 0.002, 1e-4);
+  lo -= pad; hi += pad;
+  const x = (n) => L + ((n - 0) / 1000) * (W - L - R);
+  const y = (v) => Tm + (1 - (v - lo) / (hi - lo)) * (H - Tm - B);
+  const ticks = niceTicks(lo, hi, 5);
+  const dec = Math.max(0, Math.min(4, -Math.floor(Math.log10(ticks[1] - ticks[0] || 1)) + 1));
+  let s = `<desc id="chart-desc">Binomial European price by number of steps, converging to the Black-Scholes price of ${money(bs)}.</desc>`;
+  for (const t of ticks) {
+    s += `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="rgba(255,255,255,.07)"/>`;
+    s += `<text x="${L - 8}" y="${y(t) + 4}" text-anchor="end">${t.toFixed(dec)}</text>`;
+  }
+  for (let n = 0; n <= 1000; n += (W < 420 ? 250 : 200)) s += `<text x="${x(n)}" y="${H - B + 18}" text-anchor="middle">${n}</text>`;
+  s += `<text x="${(L + W - R) / 2}" y="${H - 2}" text-anchor="middle">Number of steps (N)</text>`;
+  s += `<line x1="${L}" x2="${W - R}" y1="${y(bs)}" y2="${y(bs)}" stroke="var(--down)" stroke-width="1.5" stroke-dasharray="6 5"/>`;
+  s += `<text x="${W - R}" y="${y(bs) - 7}" text-anchor="end" style="fill:var(--down)">BS = ${bs.toFixed(4)}</text>`;
+  if (pts.length) {
+    s += `<polyline fill="none" stroke="var(--ice)" stroke-width="1.8" points="${pts.map(([n, v]) => `${x(n)},${y(v)}`).join(' ')}"/>`;
+    for (const [n, v] of pts) s += `<circle cx="${x(n)}" cy="${y(v)}" r="3.2" fill="var(--field)" stroke="var(--ice)" stroke-width="1.6"><title>N = ${n}: ${money(v)}</title></circle>`;
+  }
+  $('chart').innerHTML = s;
+}
+
+function niceTicks(lo, hi, count) {
+  const span = hi - lo;
+  const step0 = span / count;
+  const mag = 10 ** Math.floor(Math.log10(step0));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= step0);
+  const out = [];
+  for (let t = Math.ceil(lo / step) * step; t <= hi + 1e-12; t += step) out.push(+t.toFixed(10));
+  return out;
+}
+
+// Longstaff-Schwartz in a worker (falls back to the main thread if workers are unavailable)
+let worker = null;
+function runLsm() {
+  if (!lastAmerican) return;
+  const params = readParams();
+  const job = { params, type, nPaths: 100_000, nSteps: 50, seed: 42 };
+  const btn = $('lsm-btn'), bar = $('lsm-bar');
+  btn.disabled = true; btn.textContent = 'Simulating 100,000 paths…';
+  bar.classList.add('show'); bar.firstElementChild.style.width = '4%';
+  const tree = lastAmerican;
+  const finish = (res) => {
+    btn.disabled = false; btn.textContent = 'Run again';
+    bar.classList.remove('show');
+    if (res.error) { $('alert').textContent = res.error; $('alert').classList.add('show'); return; }
+    $('lsm-price').textContent = money(res.price);
+    $('lsm-se').textContent = `± ${res.stderr.toFixed(4)} std. error · ${Math.round(res.ms)} ms`;
+    $('lsm-tree').textContent = money(tree.price);
+    $('lsm-tree-n').textContent = `N = ${tree.N}`;
+    const diff = Math.abs(res.price - tree.price);
+    const within = diff <= 2 * res.stderr + 0.01;
+    $('lsm-verdict').innerHTML = `<b>Difference: ${money(diff)}</b>${within ? ' (within Monte Carlo error). Two independent methods agreeing validates both.' : '. Larger than Monte Carlo noise; try more binomial steps.'}`;
+    $('lsm-out').classList.add('show');
+  };
+  try {
+    worker ??= new Worker(new URL('./lsm-worker.js', import.meta.url), { type: 'module' });
+    worker.onmessage = ({ data }) => {
+      if (data.kind === 'progress') bar.firstElementChild.style.width = `${Math.max(4, data.p * 100)}%`;
+      else if (data.kind === 'done') finish(data);
+      else finish({ error: data.message });
+    };
+    worker.onerror = () => { worker = null; runOnMainThread(job, finish); };
+    worker.postMessage(job);
+  } catch {
+    runOnMainThread(job, finish);
+  }
+}
+function runOnMainThread(job, finish) {
+  setTimeout(() => {
+    const t0 = performance.now();
+    const res = longstaffSchwartz(job.params, job.type, { nPaths: job.nPaths, nSteps: job.nSteps, seed: job.seed, withStats: true });
+    finish({ ...res, ms: performance.now() - t0 });
+  }, 30);
+}
+
+let queued = false;
+const schedule = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; update(); }); } };
+for (const id of ['S', 'K', 'T', 'r', 'sigma', 'N']) $(id).addEventListener('input', schedule);
+for (const id of ['S', 'K']) $(id).addEventListener('change', () => { const p = readParams(); $(id).value = p[id]; schedule(); });
+document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
+  type = b.dataset.type;
+  document.querySelectorAll('.seg button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+  schedule();
+}));
+$('lsm-btn').addEventListener('click', runLsm);
+let lastW = 0;
+// Resizing only redraws the chart (keeps any Monte Carlo result on screen)
+new ResizeObserver(() => {
+  const w = $('chart-box').clientWidth;
+  if (Math.abs(w - lastW) <= 4) return;
+  lastW = w;
+  const p = readParams();
+  requestAnimationFrame(() => drawChart(p, blackScholes(p, type)));
+}).observe($('chart-box'));
+update();
+</script>
+</body>
+</html>
